@@ -18,10 +18,20 @@ jobs:
           gradle-version: '8.7'
       - name: Accept Android licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Find project (unzip if needed)
+        run: |
+          if [ -z "$(find . -name settings.gradle -not -path './.git/*' | head -1)" ]; then
+            for z in $(find . -name '*.zip' -not -path './.git/*'); do
+              unzip -o -q "$z" -d "$(dirname "$z")/unzipped_$(basename "$z" .zip)" || true
+            done
+          fi
+          S=$(find . -name settings.gradle -not -path './.git/*' | head -1)
+          if [ -z "$S" ]; then echo "settings.gradle not found"; find . -not -path './.git/*' | head -50; exit 1; fi
+          echo "PROJECT_DIR=$(dirname "$S")" >> "$GITHUB_ENV"
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+        run: cd "$PROJECT_DIR" && gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: CircuitSim-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: '**/build/outputs/apk/debug/*.apk'
           
